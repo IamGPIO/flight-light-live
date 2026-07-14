@@ -1,0 +1,180 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#090B0F">
+<title>Flight Light — Live</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{
+  --bg:#090B0F;--bg2:#0E1219;--panel-hi:#1c222b;--panel-lo:#12161d;--edge:#2a313b;--edge-hi:rgba(255,255,255,.055);
+  --ink:#ECEFF4;--muted:#98A2B1;--faint:#616C7A;--air:#1EA0FF;--ground:#FF6410;--landed:#28C878;--notseen:#6E7C8F;
+  --walnut:#7C5636;--accent:#2FA4FF;--sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box;} html,body{margin:0;}
+body{font-family:var(--sans);color:var(--ink);min-height:100vh;line-height:1.55;
+  background:radial-gradient(130% 90% at 50% -12%,#141a23 0%,var(--bg2) 42%,var(--bg) 100%);-webkit-font-smoothing:antialiased;}
+a{color:var(--accent);text-decoration:none;}
+.wrap{max-width:520px;margin:0 auto;padding:0 20px 44px;}
+.topbar{position:sticky;top:0;z-index:20;background:linear-gradient(180deg,#0d1117,rgba(9,11,15,.86));
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-bottom:1px solid var(--walnut);}
+.topbar .inner{max-width:520px;margin:0 auto;padding:14px 20px 12px;display:flex;align-items:center;gap:11px;}
+.glyph{width:22px;height:22px;flex:none;color:var(--accent);filter:drop-shadow(0 0 6px rgba(47,164,255,.5));}
+.brand{display:flex;flex-direction:column;gap:2px;}
+.wordmark{font-weight:300;letter-spacing:.34em;text-transform:uppercase;font-size:14px;line-height:1;}
+.tagline{font-size:10.5px;letter-spacing:.13em;text-transform:uppercase;color:var(--faint);}
+.livedot{margin-left:auto;font-size:10px;letter-spacing:.13em;text-transform:uppercase;color:var(--landed);display:flex;align-items:center;gap:6px;}
+.livedot .d{width:8px;height:8px;border-radius:50%;background:var(--landed);box-shadow:0 0 8px 1px var(--landed);animation:pulse 2s infinite;}
+@keyframes pulse{0%,100%{opacity:.4;}50%{opacity:1;}}
+.regrow{display:flex;gap:8px;margin:18px 0 6px;}
+.regrow input{flex:1;padding:11px 14px;font-size:15px;color:var(--ink);background:#0c0f14;border:1px solid var(--edge);border-radius:11px;font-family:inherit;text-transform:uppercase;letter-spacing:.05em;}
+.regrow button{padding:11px 18px;border:none;border-radius:11px;background:linear-gradient(180deg,#3aabff,#1E7CE6);color:#fff;font-weight:600;font-family:inherit;cursor:pointer;}
+.hintrow{font-size:11.5px;color:var(--faint);margin:0 2px 16px;}
+.card{background:linear-gradient(158deg,var(--panel-hi),var(--panel-lo));border:1px solid var(--edge);border-radius:18px;
+  box-shadow:0 1px 0 var(--edge-hi) inset,0 18px 40px rgba(0,0,0,.4);padding:22px;margin-bottom:14px;}
+.hero{display:flex;flex-direction:column;align-items:center;text-align:center;padding:30px 22px 26px;}
+.ring{--state:var(--notseen);position:relative;width:170px;height:170px;border-radius:50%;margin:2px 0 22px;
+  background:radial-gradient(circle at 50% 50%,color-mix(in srgb,var(--state) 42%,transparent) 0%,color-mix(in srgb,var(--state) 12%,transparent) 46%,transparent 62%);}
+.ring::before{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid color-mix(in srgb,var(--state) 85%,transparent);
+  box-shadow:0 0 42px 3px color-mix(in srgb,var(--state) 55%,transparent),inset 0 0 34px color-mix(in srgb,var(--state) 30%,transparent);}
+.ring::after{content:"";position:absolute;inset:32%;border-radius:50%;background:radial-gradient(circle at 50% 38%,#171b22,#0d1015);}
+.ring .g{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:2;color:var(--ink);}
+.ring .g svg{width:40px;height:40px;filter:drop-shadow(0 0 8px color-mix(in srgb,var(--state) 70%,transparent));}
+.ring.breathe::before{animation:breathe 5s ease-in-out infinite;}
+@keyframes breathe{0%,100%{opacity:.72;}50%{opacity:1;}}
+.nickname{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:8px;}
+.statusword{font-size:32px;font-weight:600;letter-spacing:-.01em;margin:0;}
+.statussub{font-size:14px;color:var(--muted);margin:7px 0 0;} .since{font-size:12.5px;color:var(--faint);margin-top:14px;}
+#map{height:250px;border-radius:16px;overflow:hidden;border:1px solid var(--edge);background:#0c0f14;margin-bottom:6px;position:relative;z-index:0;}
+#mapmsg{color:var(--faint);font-size:13px;text-align:center;padding:104px 16px;}
+.leaflet-container{background:#0c0f14;font-family:var(--sans);}
+.leaflet-control-attribution{background:rgba(9,11,15,.75)!important;color:var(--faint)!important;font-size:9px!important;}
+.leaflet-control-attribution a{color:var(--muted)!important;} .leaflet-bar a{background:#12161d!important;color:var(--ink)!important;border-color:var(--edge)!important;}
+.gauges{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0;}
+.gauge{background:linear-gradient(158deg,var(--panel-hi),var(--panel-lo));border:1px solid var(--edge);border-radius:16px;padding:12px 10px;box-shadow:0 1px 0 var(--edge-hi) inset;display:flex;flex-direction:column;align-items:center;}
+.gauge .lab{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--faint);margin-bottom:2px;align-self:flex-start;}
+.gauge svg{width:100%;height:116px;}
+.vsi{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;gap:3px;padding:8px 0;}
+.vsi .big{font-size:28px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1;} .vsi .u{font-size:11px;color:var(--muted);} .vsi .chev{font-size:18px;}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 20px;}
+.kv{display:flex;justify-content:space-between;gap:14px;padding:10px 0;border-bottom:1px solid var(--edge);font-size:13.5px;}
+.kv:last-child{border-bottom:none;} .kv .k{color:var(--muted);} .kv .v{font-weight:500;text-align:right;font-variant-numeric:tabular-nums;}
+.footer{text-align:center;color:var(--faint);font-size:11px;letter-spacing:.03em;margin-top:22px;line-height:1.7;}
+</style></head><body>
+<div class="topbar"><div class="inner">
+  <span class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.6c.9 0 1.5 1.4 1.5 3.4v3.1l7 4.2v1.9l-7-2.1v3.9l2 1.5v1.5L12 22l-3-1.5v-1.5l2-1.5v-3.9l-7 2.1v-1.9l7-4.2V6c0-2 .6-3.4 1.5-3.4Z"/></svg></span>
+  <div class="brand"><span class="wordmark">Flight Light</span><span class="tagline">Live</span></div>
+  <span class="livedot"><span class="d"></span>Live</span>
+</div></div>
+<div class="wrap">
+  <div class="regrow"><input id="reg" value="G-TNEA" maxlength="10" placeholder="Tail number" autocapitalize="characters"><button id="go">Track</button></div>
+  <div class="hintrow">Enter any aircraft registration to follow it in real time.</div>
+
+  <div class="card hero">
+    <div class="ring" id="ring"><div class="g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.6c.9 0 1.5 1.4 1.5 3.4v3.1l7 4.2v1.9l-7-2.1v3.9l2 1.5v1.5L12 22l-3-1.5v-1.5l2-1.5v-3.9l-7 2.1v-1.9l7-4.2V6c0-2 .6-3.4 1.5-3.4Z"/></svg></div></div>
+    <div class="nickname" id="nick">&mdash;</div>
+    <h1 class="statusword" id="word">Loading&hellip;</h1>
+    <p class="statussub" id="sub">Fetching live data</p>
+    <p class="since" id="since"></p>
+  </div>
+
+  <div id="map"><div id="mapmsg">Waiting for a live position&hellip;</div></div>
+  <div style="font-size:11px;color:var(--faint);text-align:right;margin:6px 2px 12px" id="age"></div>
+
+  <div class="gauges">
+    <div class="gauge"><span class="lab">Heading</span>
+      <svg viewBox="0 0 120 120">
+        <circle cx="60" cy="60" r="53" fill="none" stroke="var(--edge)" stroke-width="1.5"/>
+        <g stroke="var(--faint)" stroke-width="1.5"><line x1="60" y1="9" x2="60" y2="17"/><line x1="111" y1="60" x2="103" y2="60"/><line x1="60" y1="111" x2="60" y2="103"/><line x1="9" y1="60" x2="17" y2="60"/></g>
+        <text x="60" y="27" text-anchor="middle" font-size="10" fill="var(--muted)">N</text><text x="99" y="64" text-anchor="middle" font-size="10" fill="var(--faint)">E</text>
+        <text x="60" y="101" text-anchor="middle" font-size="10" fill="var(--faint)">S</text><text x="21" y="64" text-anchor="middle" font-size="10" fill="var(--faint)">W</text>
+        <g id="cplane"><path d="M60 41 L68 73 L60 67 L52 73 Z" fill="var(--air)"/></g>
+        <text x="60" y="90" text-anchor="middle" font-size="16" font-weight="600" fill="var(--ink)" id="trkVal">&mdash;</text>
+      </svg></div>
+    <div class="gauge"><span class="lab">Altitude</span>
+      <svg viewBox="0 0 120 120">
+        <circle cx="60" cy="60" r="50" fill="none" stroke="var(--edge)" stroke-width="9" pathLength="100" stroke-dasharray="75 25" transform="rotate(135 60 60)" stroke-linecap="round"/>
+        <circle id="altArc" cx="60" cy="60" r="50" fill="none" stroke="var(--air)" stroke-width="9" pathLength="100" stroke-dasharray="0 100" transform="rotate(135 60 60)" stroke-linecap="round"/>
+        <text x="60" y="60" text-anchor="middle" font-size="19" font-weight="600" fill="var(--ink)" id="altVal">&mdash;</text>
+        <text x="60" y="76" text-anchor="middle" font-size="9" fill="var(--muted)" letter-spacing="1.5">FT</text></svg></div>
+    <div class="gauge"><span class="lab">Ground speed</span>
+      <svg viewBox="0 0 120 120">
+        <circle cx="60" cy="60" r="50" fill="none" stroke="var(--edge)" stroke-width="9" pathLength="100" stroke-dasharray="75 25" transform="rotate(135 60 60)" stroke-linecap="round"/>
+        <circle id="gsArc" cx="60" cy="60" r="50" fill="none" stroke="var(--landed)" stroke-width="9" pathLength="100" stroke-dasharray="0 100" transform="rotate(135 60 60)" stroke-linecap="round"/>
+        <text x="60" y="60" text-anchor="middle" font-size="19" font-weight="600" fill="var(--ink)" id="gsVal">&mdash;</text>
+        <text x="60" y="76" text-anchor="middle" font-size="9" fill="var(--muted)" letter-spacing="1.5">KT</text></svg></div>
+    <div class="gauge"><span class="lab">Vertical speed</span>
+      <div class="vsi"><div class="chev" id="vsiChev">&ndash;</div><div class="big" id="vsiVal">&mdash;</div><div class="u">ft / min</div></div></div>
+  </div>
+
+  <div class="card"><div class="grid2">
+    <div class="kv"><span class="k">Flight</span><span class="v" id="d_flt">&mdash;</span></div><div class="kv"><span class="k">Type</span><span class="v" id="d_typ">&mdash;</span></div>
+    <div class="kv"><span class="k">Squawk</span><span class="v" id="d_sq">&mdash;</span></div><div class="kv"><span class="k">Track</span><span class="v" id="d_trk">&mdash;</span></div>
+    <div class="kv"><span class="k">Latitude</span><span class="v" id="d_lat">&mdash;</span></div><div class="kv"><span class="k">Longitude</span><span class="v" id="d_lon">&mdash;</span></div>
+  </div></div>
+  <div class="footer">Real-time via <a href="https://airplanes.live" target="_blank" rel="noopener">airplanes.live</a> · map © OpenStreetMap © CARTO<br>A Flight Light live view — public ADS-B data, not affiliated with any operator.</div>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+function $(x){return document.getElementById(x);}
+function num(x){return (typeof x==='number'&&isFinite(x))?x:NaN;}
+function fmt(v,d){return isFinite(v)?(d?v.toFixed(d):Math.round(v).toString()):'—';}
+var META={AIRBORNE:{w:'Airborne',s:'In the air right now',c:'--air',b:1},ON_GROUND:{w:'On the ground',s:'On the ground',c:'--ground',b:0},
+  NOT_SEEN:{w:'Not seen',s:'Not being tracked right now',c:'--notseen',b:0}};
+function classify(ac){
+  if(!ac) return 'NOT_SEEN';
+  var seen=num(ac.seen); if(!(seen>=0&&seen<=90)) return 'NOT_SEEN';
+  if(ac.alt_baro==='ground') return 'ON_GROUND';
+  var hasAlt=(typeof ac.alt_baro==='number'&&isFinite(ac.alt_baro));
+  var gs=num(ac.gs);
+  if(isFinite(gs)){ if(gs>=50)return 'AIRBORNE'; if(gs<40)return 'ON_GROUND'; return hasAlt?'AIRBORNE':'ON_GROUND'; }
+  return hasAlt?'AIRBORNE':'ON_GROUND';
+}
+var PMARK="<svg viewBox='0 0 24 24' width='28' height='28' fill='currentColor'><path d='M12 2 L14 11 L22 15 L22 17 L14 14 L14 20 L17 22 L17 23 L12 21 L7 23 L7 22 L10 20 L10 14 L2 17 L2 15 L10 11 Z'/></svg>";
+var mapOk=(typeof L!=='undefined'),map=null,marker=null;
+function planeIcon(tr){return L.divIcon({className:'pm',iconSize:[28,28],iconAnchor:[14,14],
+  html:'<div style="transform:rotate('+(isFinite(tr)?tr:0)+'deg);color:#1EA0FF;filter:drop-shadow(0 0 4px rgba(30,160,255,.7))">'+PMARK+'</div>'});}
+function showMap(lat,lon,tr){
+  if(!mapOk){$('mapmsg').textContent='Map needs an internet connection.';return;}
+  $('mapmsg').style.display='none';
+  if(!map){map=L.map('map',{zoomControl:true}).setView([lat,lon],8);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{maxZoom:13,subdomains:'abcd',attribution:'&copy; OpenStreetMap &copy; CARTO'}).addTo(map);
+    marker=L.marker([lat,lon],{icon:planeIcon(tr)}).addTo(map);}
+  else{map.setView([lat,lon]);marker.setLatLng([lat,lon]);marker.setIcon(planeIcon(tr));}
+}
+function setArc(id,frac){frac=Math.max(0,Math.min(1,frac||0));$(id).setAttribute('stroke-dasharray',(frac*75)+' 100');}
+var REG='G-TNEA';
+function render(ac){
+  var st=classify(ac),m=META[st],ring=$('ring');
+  ring.style.setProperty('--state','var('+m.c+')'); ring.classList.toggle('breathe',!!m.b);
+  $('word').textContent=m.w; $('sub').textContent=m.s;
+  $('nick').textContent=(ac&&(ac.r||REG))||REG;
+  if(!ac){$('since').textContent='';$('mapmsg').style.display='block';$('mapmsg').textContent='No live position — '+REG+' is not being tracked right now.';
+    ['altVal','gsVal','trkVal'].forEach(function(i){$(i).textContent='—';}); setArc('altArc',0);setArc('gsArc',0);
+    $('vsiVal').textContent='—';$('vsiChev').textContent='–';$('vsiChev').style.color='var(--faint)';
+    ['d_flt','d_typ','d_sq','d_trk','d_lat','d_lon'].forEach(function(i){$(i).textContent='—';}); $('age').textContent=''; return;}
+  var onG=(ac.alt_baro==='ground')||st==='ON_GROUND';
+  var alt=(ac.alt_baro==='ground')?0:num(ac.alt_baro), gs=num(ac.gs), tr=num(ac.track), vs=num(ac.baro_rate);
+  $('altVal').textContent=onG?'GND':fmt(alt); setArc('altArc',(alt||0)/45000);
+  $('gsVal').textContent=fmt(gs); setArc('gsArc',(gs||0)/550);
+  $('trkVal').textContent=isFinite(tr)?Math.round(tr)+'°':'—';
+  $('cplane').setAttribute('transform','rotate('+(isFinite(tr)?tr:0)+' 60 60)');
+  if(isFinite(vs)&&Math.abs(vs)>=40){var up=vs>=0;$('vsiVal').textContent=(up?'+':'')+fmt(vs);var c=$('vsiChev');c.textContent=up?'▲':'▼';c.style.color=up?'var(--landed)':'var(--ground)';}
+  else{$('vsiVal').textContent='0';$('vsiChev').textContent='–';$('vsiChev').style.color='var(--faint)';}
+  $('d_flt').textContent=(ac.flight&&ac.flight.trim())||'—'; $('d_typ').textContent=ac.t||'—'; $('d_sq').textContent=ac.squawk||'—';
+  $('d_trk').textContent=isFinite(tr)?Math.round(tr)+'°':'—'; $('d_lat').textContent=fmt(num(ac.lat),4); $('d_lon').textContent=fmt(num(ac.lon),4);
+  var seen=num(ac.seen); $('since').textContent=isFinite(seen)?('updated '+Math.round(seen)+'s ago'):''; $('age').textContent=$('since').textContent;
+  var lat=num(ac.lat),lon=num(ac.lon);
+  if(isFinite(lat)&&isFinite(lon)) showMap(lat,lon,tr);
+  else{$('mapmsg').style.display='block';$('mapmsg').textContent='On the feed, but no position available.';}
+}
+async function poll(){
+  try{
+    var r=await fetch('https://api.airplanes.live/v2/reg/'+encodeURIComponent(REG),{cache:'no-store'});
+    var j=await r.json(); render((j.ac&&j.ac[0])||null);
+  }catch(e){ /* keep last view */ }
+}
+function setReg(){var v=$('reg').value.trim().toUpperCase();if(v){REG=v;$('reg').value=v;if(map){map.remove();map=null;marker=null;}$('mapmsg').style.display='block';poll();}}
+$('go').addEventListener('click',setReg);
+$('reg').addEventListener('keydown',function(e){if(e.key==='Enter')setReg();});
+poll(); setInterval(poll,8000);
+</script>
+</body></html>
